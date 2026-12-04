@@ -5,6 +5,7 @@
 ## Prototype link
 
 https://rocketship-dashboard-discovery.lovable.app/
+https://claude.ai/artifact/5HtWN2bDBvsZWFhw9dNr5h
 
 ## What it demonstrates
 
