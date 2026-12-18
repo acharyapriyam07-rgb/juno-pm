@@ -1,4 +1,4 @@
-# Prototype · Juno
+[Juno · AI associate PM(1).html](https://github.com/user-attachments/files/36527371/Juno.AI.associate.PM.1.html)# Prototype · Juno
 
 > Module 2 · Prototype. The working build that tests your idea, made with your build tool of choice.
 
@@ -7,6 +7,7 @@
 https://rocketship-dashboard-discovery.lovable.app/
 
 https://claude.ai/artifact/5HtWN2bDBvsZWFhw9dNr5h
+[Uploading Juno · AI associate PM(1).html…]()
 
 ## What it demonstrates
 
