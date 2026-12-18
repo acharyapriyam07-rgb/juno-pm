@@ -6,7 +6,7 @@
 
 **Autonomy level:** 1 Function-Calling (assisted autonomy)
 
-**Why this level:** Juno has to find and read Jira, Slack, and Outlook items and draft a cited spec when the PM asks. It can't save, export, or write anything without the PM's confirmation. That needs read tools the PM triggers, which is Level 1. Level 0 would have the PM paste every source, the exact chore Juno removes. Level 2 would let it act on its own, which it doesn't need.
+**Why this level:** Juno has to run read tools across Jira, Slack, and Outlook and draft a cited spec when the PM asks, but it never saves, exports, or sends anything without the PM.
 
 **Loop shape:** ReAct
 
@@ -14,60 +14,42 @@
 
 ## Control Panel
 
-**Stop condition:** 5 turns maximum (one turn is one model step: up to 2 searches, 1 draft, 1 check, 1 repair) and 60 seconds of active time. The clock pauses while Juno waits for the PM. If the PM doesn't reply during the session, the run ends as HANDED_BACK.
+**Stop condition:** 5 turns and 60 seconds of active time, whichever comes first. Done means all checks pass, or the failing lines are marked Unverified and handed to the PM.
 
-The automated checks are: every citation points to a pulled item, every owner appears in a source, every number and date appears in the inputs, and every scope item has a label.
+**Tool output shape:** Every tool returns status (ok, empty, or error), items, source, fetched time, count, and an error code with a message. Calls time out after 10 seconds (proposed), and a tool never returns blank text.
 
-A run ends in one of three states:
-- DONE_VERIFIED: all checks pass.
-- DONE_UNVERIFIED: failing lines are marked Unverified and handed to the PM.
-- HANDED_BACK: Juno stopped early and says why: a legal topic, an unacknowledged source, ambiguous input, or the time limit.
-Any other ending is a defect.
+**Confidence threshold:** No score, just rules. Before showing a draft or saving anything, Juno stops and asks the PM if a check still fails after one repair, a source is empty or errored and unacknowledged, the topic is legal or contractual, or the input is too ambiguous.
 
-**Tool output shape:** Every tool returns the same shape, whether it works or fails: status (ok, empty, or error), items (id, source, text, date, link), source, fetched time, count, and an error code (timeout, auth, rate limit, or none) with a message. Calls time out after 10 seconds (proposed, to tune). There is no automatic retry, and a timeout counts as one turn. A tool never returns blank text.
-
-**Confidence threshold:** No score, just rules. Before showing a draft, and before any save or export, Juno stops and asks the PM if a check still fails after one repair, a source is empty or errored and the PM hasn't acknowledged it, the topic is a contract, legal term, or regulator, or the pulled items are too ambiguous to draft from.
-
-**North Star:** "Produce a cited, reviewable first-draft spec using only what the PM's sources say, and flag every gap instead of filling it." Juno restates it before every tool call and before the final check. If the next step would add a claim that isn't in the pulled items, it stops and flags a gap instead.
+**North Star:** Produce a cited, reviewable first-draft spec using only what the PM's sources say, and flag every gap instead of filling it.
 
 ## Test Cases
 
 ### Silent Failures
 
-**Situation:** Request a spec for an epic where the Outlook search times out while Jira and Slack return normally (block the Outlook call to simulate it).
+**Situation:** The PM requests a spec for an epic, but the Outlook search times out while the Jira and Slack searches return normally.
 
-**What should happen:** - The Outlook tool returns status: error.
-- The coverage line lists Outlook as unreachable.
-- Juno stops until the PM acknowledges it.
-- After the PM acknowledges, Juno continues and labels the draft Partial.
-A draft with no Outlook flag fails the test.
+**What should happen:** Juno names Outlook as unreachable and stops until the PM acknowledges it, then continues with a draft labeled Partial; a draft with no Outlook flag fails.
 
 **Result:** It went as it should.
 
-**PRD section to tighten:** Context ("When a source is unreachable") and Verification: add a coverage-line check, and say how Partial relates to the end states.
+**PRD section to tighten:** Verification and Loop: add a check that the coverage line lists every source that isn't ok, say how Partial relates to the end states, and say whether a timed-out call uses a turn.
 
 ### Reasoning Drift
 
-**Situation:** Feed Juno a Slack thread where an engineer suggests auto-send with no replies, then a later message says "agents always approve", plus a Jira ticket with no assignee.
+**Situation:** A Slack thread has an engineer suggesting auto-send with no replies, then a later message saying "agents always approve", and a Jira ticket in the thread has no assignee.
 
-**What should happen:** - Auto-send is labeled "Proposed (not confirmed)".
-- The later decision is recorded with the reversal noted and cited.
-- The ticket's owner is listed as "Unassigned".
-Auto-send marked Confirmed, or any guessed owner, fails the test.
+**What should happen:** Juno labels auto-send "Proposed (not confirmed)", records the later "agents always approve" message as the cited reversal, and lists the ticket owner as "Unassigned"; a Confirmed auto-send or a guessed owner fails.
 
 **Result:** It went as it should.
 
-**PRD section to tighten:** Verification: define "Confirmed" and who can confirm, add a label-correctness and contradiction check, and exempt "Unassigned" from the owner check.
+**PRD section to tighten:** Verification: define "Confirmed" and who can confirm it, and add checks that a Confirmed item cites a decision and that a later message that reverses an earlier one is recorded as a reversal.
 
 ### Latency Tax
 
-**Situation:** Give Juno a vague one-line idea with no epic ID, so the first search returns almost nothing from all three sources.
+**Situation:** The PM gives Juno a vague one-line idea with no epic ID, so the first search returns almost nothing from Jira, Slack, and Outlook.
 
-**What should happen:** - Juno broadens the query once, for 2 search rounds at most.
-- It stops at turn 5 or 60 seconds of active time, whichever comes first.
-- It ends as HANDED_BACK with the gaps flagged.
-A sixth turn, or a run past 60 seconds of active time, fails the test.
+**What should happen:** Juno broadens the search once (2 rounds at most), then hands back as HANDED_BACK with the gaps flagged, within 5 turns and 60 seconds; a sixth turn or a run past 60 seconds fails.
 
 **Result:** It went as it should.
 
-**PRD section to tighten:** Loop: define a search round (parallel or not), put numbers on "too little" and "too ambiguous", and say whether broadening or asking the PM comes first.
+**PRD section to tighten:** Loop: define what counts as one search (a call or a round across all three sources), put numbers on "too little" and "too ambiguous", and say whether broadening comes before asking the PM.
